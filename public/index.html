@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Exeon YouTube Link Check</title>
+    <link rel="stylesheet" href="/styles.css">
+  </head>
+  <body>
+    <main class="shell">
+      <section class="checker" aria-labelledby="page-title">
+        <div class="header-row">
+          <div>
+            <p class="eyebrow">Local prototype</p>
+            <h1 id="page-title">Exeon YouTube Link Check</h1>
+          </div>
+          <span class="status-pill">Method 1</span>
+        </div>
+
+        <form id="check-form" class="input-panel">
+          <div class="input-row">
+            <label class="sr-only" for="youtube-url">Paste YouTube link here</label>
+            <input
+              id="youtube-url"
+              name="url"
+              type="text"
+              placeholder="Paste YouTube link here"
+              autocomplete="off"
+              required
+            >
+            <button type="submit">Check video</button>
+          </div>
+
+          <fieldset class="mode-control" aria-label="Check mode">
+            <label>
+              <input type="radio" name="mode" value="fast" checked>
+              <span>Fast check</span>
+            </label>
+            <label>
+              <input type="radio" name="mode" value="deep">
+              <span>Deep check</span>
+            </label>
+          </fieldset>
+        </form>
+
+        <div id="result" class="result-area" aria-live="polite"></div>
+      </section>
+    </main>
+
+    <template id="loading-template">
+      <div class="notice">Checking video...</div>
+    </template>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
