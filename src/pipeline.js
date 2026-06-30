@@ -18,6 +18,7 @@ import {
 
 const INVALID_LINK_MESSAGE = "Invalid YouTube link. Please paste a valid YouTube video URL.";
 const NO_CLAIMS_MESSAGE = "No clear factual claims found from available text.";
+const VALID_VIDEO_ID = /^[A-Za-z0-9_-]{6,20}$/;
 
 function normalizeMode(mode) {
   return mode === "deep" ? "deep" : "fast";
@@ -75,25 +76,20 @@ function buildSummary({ claims, checkedScope, transcriptAvailable, metadataUsedM
   };
 }
 
-export async function checkYouTubeUrl(inputUrl, options = {}) {
-  const mode = normalizeMode(options.mode);
+async function runYouTubeCheck({ inputUrl, videoId, mode }) {
+  const normalizedMode = normalizeMode(mode);
   const logger = createVerificationLogger();
-  const videoId = extractYouTubeVideoId(inputUrl);
-  if (!videoId) {
-    throw new PublicError(INVALID_LINK_MESSAGE, 400);
-  }
-
-  logger.log("check started", { videoId, mode });
+  logger.log("check started", { videoId, mode: normalizedMode });
   const metadataResult = await fetchYouTubeMetadata(videoId);
   const transcriptResult = await getTranscriptStatus(metadataResult.metadata);
   const transcriptAvailable = transcriptResult.transcriptStatus === "available";
   const preparedText = prepareTextForClaimExtraction(metadataResult.metadata, transcriptResult);
-  const extraction = await extractAndRankClaims(preparedText, { mode, logger });
+  const extraction = await extractAndRankClaims(preparedText, { mode: normalizedMode, logger });
   const selectedClaims = extraction.claims.filter((claim) => claim.selectedForVerification);
   logger.log("claims selected for verification", {
     extractedClaims: extraction.claims.length,
     selectedForVerification: selectedClaims.length,
-    mode
+    mode: normalizedMode
   });
 
   const verifiedClaims = [];
@@ -118,7 +114,7 @@ export async function checkYouTubeUrl(inputUrl, options = {}) {
   const estimatedCostUsd = addCosts(allCosts);
   logger.log("check completed", {
     videoId,
-    mode,
+    mode: normalizedMode,
     extractedClaims: claims.length,
     selectedForVerification: claims.filter((claim) => claim.selectedForVerification).length,
     googleFactCheckMatches: claims.filter((claim) => claim.googleFactCheck?.status === "matched").length,
@@ -126,9 +122,9 @@ export async function checkYouTubeUrl(inputUrl, options = {}) {
   });
 
   return {
-    inputUrl,
+    inputUrl: inputUrl || `https://www.youtube.com/watch?v=${videoId}`,
     videoId,
-    mode,
+    mode: normalizedMode,
     video: buildVideoSummary(metadataResult.metadata),
     dataAvailability: {
       metadataAvailable: metadataResult.metadataAvailable,
@@ -146,8 +142,8 @@ export async function checkYouTubeUrl(inputUrl, options = {}) {
       availableSources: preparedText.availableSources
     },
     verification: {
-      mode,
-      maxClaimsVerified: mode === "deep" ? 5 : 3,
+      mode: normalizedMode,
+      maxClaimsVerified: normalizedMode === "deep" ? 5 : 3,
       extractedClaims: claims.length,
       selectedForVerification: claims.filter((claim) => claim.selectedForVerification).length,
       sourceBasedVerifications: claims.filter((claim) => claim.factCheck?.method === "source_based").length,
@@ -165,4 +161,33 @@ export async function checkYouTubeUrl(inputUrl, options = {}) {
       metadataUsedMock: metadataResult.usedMock
     })
   };
+}
+
+export async function checkYouTubeByUrl(inputUrl, options = {}) {
+  const videoId = extractYouTubeVideoId(inputUrl);
+  if (!videoId) {
+    throw new PublicError(INVALID_LINK_MESSAGE, 400);
+  }
+
+  return runYouTubeCheck({
+    inputUrl,
+    videoId,
+    mode: normalizeMode(options.mode)
+  });
+}
+
+export async function checkYouTubeByVideoId(videoId, options = {}) {
+  if (!VALID_VIDEO_ID.test(String(videoId || ""))) {
+    throw new PublicError("Invalid YouTube video ID.", 400);
+  }
+
+  return runYouTubeCheck({
+    inputUrl: `https://www.youtube.com/watch?v=${videoId}`,
+    videoId,
+    mode: normalizeMode(options.mode)
+  });
+}
+
+export async function checkYouTubeUrl(inputUrl, options = {}) {
+  return checkYouTubeByUrl(inputUrl, options);
 }

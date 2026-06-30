@@ -1,6 +1,8 @@
 const form = document.querySelector("#check-form");
 const input = document.querySelector("#youtube-url");
 const result = document.querySelector("#result");
+const screenshotForm = document.querySelector("#screenshot-form");
+const screenshotResult = document.querySelector("#screenshot-result");
 const loadingTemplate = document.querySelector("#loading-template");
 
 function escapeHtml(value = "") {
@@ -102,8 +104,22 @@ function priorityClass(priority) {
   return `priority-${priority || "low"}`;
 }
 
-function renderError(message) {
-  result.innerHTML = `<div class="error">${escapeHtml(message)}</div>`;
+function renderError(message, target = result) {
+  target.innerHTML = `<div class="error">${escapeHtml(message)}</div>`;
+}
+
+function renderNotice(message, target) {
+  target.innerHTML = `<div class="notice">${escapeHtml(message)}</div>`;
+}
+
+function getMethod2Method1Target() {
+  let target = screenshotResult.querySelector("#method-2-method-1-result");
+  if (!target) {
+    target = document.createElement("div");
+    target.id = "method-2-method-1-result";
+    screenshotResult.appendChild(target);
+  }
+  return target;
 }
 
 function renderClaims(data) {
@@ -178,7 +194,7 @@ function renderClaims(data) {
   `;
 }
 
-function renderResult(data) {
+function renderMethod1Result(data, target = result) {
   const transcriptDisplay =
     data.dataAvailability.transcriptDisplayStatus ||
     (data.dataAvailability.transcriptAvailable ? "Available" : "Transcript not accessible");
@@ -186,7 +202,7 @@ function renderResult(data) {
     ? `${data.dataAvailability.transcriptSource}, ${data.dataAvailability.transcriptLength || 0} characters`
     : data.dataAvailability.transcriptStatusMessage;
 
-  result.innerHTML = `
+  target.innerHTML = `
     <article class="video-card">
       <img src="${escapeHtml(data.video.thumbnailUrl)}" alt="">
       <div class="video-meta">
@@ -274,6 +290,95 @@ function renderResult(data) {
   `;
 }
 
+function renderMatchCards(matches) {
+  if (!matches.length) {
+    return `<div class="notice">Could not identify the YouTube video from this screenshot.</div>`;
+  }
+
+  return `
+    <section class="claims-section">
+      <h2>Possible Video Matches</h2>
+      <div class="match-list">
+        ${matches
+          .map(
+            (match) => `
+              <article class="match-card confidence-${escapeHtml(match.confidenceLabel)}">
+                <img src="${escapeHtml(match.thumbnailUrl)}" alt="">
+                <div class="match-body">
+                  <h3>${escapeHtml(match.title)}</h3>
+                  <p>${escapeHtml(match.channelTitle)} &bull; ${formatDate(match.publishedAt)}</p>
+                  <div class="meta-grid">
+                    <div class="meta-item">
+                      <span class="label">Confidence</span>
+                      <span class="value">${Math.round(match.confidence * 100)}% (${escapeHtml(match.confidenceLabel)})</span>
+                    </div>
+                    <div class="meta-item">
+                      <span class="label">Video ID</span>
+                      <span class="value">${escapeHtml(match.videoId)}</span>
+                    </div>
+                  </div>
+                  <p>${escapeHtml(match.reason)}</p>
+                  ${
+                    match.confidenceLabel === "high"
+                      ? ""
+                      : `<button type="button" class="choose-match" data-video-id="${escapeHtml(match.videoId)}">Use this match</button>`
+                  }
+                </div>
+              </article>
+            `
+          )
+          .join("")}
+      </div>
+    </section>
+  `;
+}
+
+function renderScreenshotResult(data) {
+  const visibleText = (data.extraction.visibleText || []).slice(0, 8);
+  screenshotResult.innerHTML = `
+    <section class="availability">
+      <h2>Screenshot Extraction</h2>
+      <div class="availability-grid">
+        <div class="availability-item">
+          <span class="label">Visible title</span>
+          <span class="value">${escapeHtml(data.extraction.youtubeTitle || "Not detected")}</span>
+        </div>
+        <div class="availability-item">
+          <span class="label">Channel / handle</span>
+          <span class="value">${escapeHtml(data.extraction.channelName || data.extraction.channelHandle || "Not detected")}</span>
+        </div>
+        <div class="availability-item">
+          <span class="label">Vision confidence</span>
+          <span class="value">${Math.round((data.extraction.confidence || 0) * 100)}%</span>
+        </div>
+        <div class="availability-item">
+          <span class="label">Search query</span>
+          <span class="value">${escapeHtml(data.searchQuery || "None")}</span>
+        </div>
+      </div>
+      ${
+        visibleText.length
+          ? `<p class="small-text">${visibleText.map((item) => escapeHtml(item)).join(" &bull; ")}</p>`
+          : ""
+      }
+    </section>
+
+    ${renderMatchCards(data.matches || [])}
+
+    <section class="summary">
+      <h2>Method 2 Result</h2>
+      <p>${escapeHtml(data.message)}</p>
+    </section>
+
+    <div id="method-2-method-1-result"></div>
+  `;
+
+  if (data.method1Result) {
+    const nestedResult = screenshotResult.querySelector("#method-2-method-1-result");
+    renderMethod1Result(data.method1Result, nestedResult);
+  }
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   const url = input.value.trim();
@@ -298,9 +403,89 @@ form.addEventListener("submit", async (event) => {
       return;
     }
 
-    renderResult(payload);
+    renderMethod1Result(payload);
   } catch (error) {
     renderError(error.message || "The video could not be checked.");
+  } finally {
+    button.disabled = false;
+  }
+});
+
+screenshotForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = screenshotForm.querySelector("button");
+  const fileInput = screenshotForm.querySelector("#screenshot-file");
+  const mode = new FormData(form).get("mode") || "fast";
+
+  if (!fileInput.files.length) {
+    renderError("Please upload a screenshot image.", screenshotResult);
+    return;
+  }
+
+  const body = new FormData();
+  body.append("screenshot", fileInput.files[0]);
+  body.append("mode", mode);
+  screenshotResult.replaceChildren(loadingTemplate.content.cloneNode(true));
+  button.disabled = true;
+
+  try {
+    const response = await fetch("/api/check-screenshot", {
+      method: "POST",
+      body
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      renderError(payload.error?.message || "The screenshot could not be analyzed.", screenshotResult);
+      return;
+    }
+    renderScreenshotResult(payload);
+  } catch (error) {
+    renderError(error.message || "The screenshot could not be analyzed.", screenshotResult);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+screenshotResult.addEventListener("click", async (event) => {
+  const button = event.target.closest(".choose-match");
+  if (!button) {
+    return;
+  }
+
+  const videoId = button.dataset.videoId;
+  const mode = new FormData(form).get("mode") || "fast";
+  const nestedResult = getMethod2Method1Target();
+
+  console.log("[Method 2] selected videoId", videoId);
+  console.log("[Method 2] Method 1 started", { videoId, mode });
+  renderNotice("Running Method 1 on selected video...", nestedResult);
+  button.disabled = true;
+
+  try {
+    const response = await fetch("/api/check-youtube-id", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ videoId, mode })
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      console.error("[Method 2] Method 1 failed", {
+        videoId,
+        error: payload.error?.message
+      });
+      renderError(payload.error?.message || "The selected video could not be checked.", nestedResult);
+      return;
+    }
+    console.log("[Method 2] Method 1 completed", { videoId });
+    renderMethod1Result(payload, nestedResult);
+  } catch (error) {
+    console.error("[Method 2] Method 1 failed", {
+      videoId,
+      error: error.message
+    });
+    renderError(error.message || "The selected video could not be checked.", nestedResult);
   } finally {
     button.disabled = false;
   }

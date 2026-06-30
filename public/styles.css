@@ -42,6 +42,12 @@ input {
   gap: 22px;
 }
 
+.method-section {
+  margin-top: 42px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+
 .header-row {
   display: flex;
   align-items: flex-start;
@@ -142,6 +148,21 @@ button {
 button:disabled {
   cursor: wait;
   opacity: 0.7;
+}
+
+.file-drop {
+  display: grid;
+  gap: 8px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  padding: 16px;
+  background: var(--surface);
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.file-drop input {
+  width: 100%;
 }
 
 .result-area {
@@ -245,6 +266,58 @@ button:disabled {
 .claims-list {
   display: grid;
   gap: 10px;
+}
+
+.match-list {
+  display: grid;
+  gap: 10px;
+}
+
+.match-card {
+  display: grid;
+  grid-template-columns: minmax(160px, 240px) 1fr;
+  gap: 14px;
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--muted);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--surface);
+}
+
+.match-card.confidence-high {
+  border-left-color: var(--ok);
+}
+
+.match-card.confidence-medium {
+  border-left-color: var(--warning);
+}
+
+.match-card.confidence-low {
+  border-left-color: var(--muted);
+}
+
+.match-card img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 6px;
+  background: #d5dbe3;
+}
+
+.match-body {
+  display: grid;
+  gap: 9px;
+  align-content: start;
+}
+
+.match-body p {
+  margin: 0;
+}
+
+.choose-match {
+  width: fit-content;
+  min-height: 40px;
 }
 
 .claim-card {
@@ -364,6 +437,12 @@ button:disabled {
   margin: 0;
 }
 
+.small-text {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
 a {
   color: var(--accent-strong);
 }
@@ -389,6 +468,7 @@ a {
   .header-row,
   .input-row,
   .video-card,
+  .match-card,
   .meta-grid,
   .availability-grid {
     grid-template-columns: 1fr;

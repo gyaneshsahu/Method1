@@ -37,6 +37,7 @@ FACT_CHECK_API_KEY=your_google_fact_check_api_key
 OPENAI_API_KEY=your_openai_api_key
 OPENAI_CLAIM_MODEL=gpt-5.4-mini
 OPENAI_VERIFY_MODEL=gpt-5.4
+OPENAI_VISION_MODEL=gpt-4.1-mini
 PORT=3000
 ```
 
@@ -78,6 +79,26 @@ Transcript extraction uses the unofficial `youtube-transcript` package. If a tra
 - Verification results are cached by video ID plus normalized claim text.
 - Source search results are cached by normalized claim text.
 - Cache files are written under `cache/` and ignored by git.
+
+## Method 2 Screenshot Check
+
+Method 2 is available on the same local page under `Method 2: Screenshot Check`.
+
+Flow:
+
+1. Upload a screenshot from a YouTube video page or player.
+2. The app uses OpenAI vision to extract visible title, channel/handle, and other visible text.
+3. The app searches YouTube Data API using the extracted title and channel text.
+4. The top 3 candidate videos are shown with confidence.
+5. High-confidence matches automatically run the existing Method 1 pipeline by video ID.
+6. Medium/low-confidence matches require the user to choose a candidate.
+
+Endpoint:
+
+```text
+POST /api/check-screenshot
+multipart/form-data: screenshot=<image>, mode=fast|deep
+```
 
 ## Tests
 

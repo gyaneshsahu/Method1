@@ -45,6 +45,26 @@
 
         <div id="result" class="result-area" aria-live="polite"></div>
       </section>
+
+      <section class="checker method-section" aria-labelledby="method-2-title">
+        <div class="header-row">
+          <div>
+            <p class="eyebrow">Screenshot prototype</p>
+            <h2 id="method-2-title">Method 2: Screenshot Check</h2>
+          </div>
+          <span class="status-pill">Method 2</span>
+        </div>
+
+        <form id="screenshot-form" class="input-panel">
+          <label class="file-drop" for="screenshot-file">
+            <span>Upload YouTube screenshot</span>
+            <input id="screenshot-file" name="screenshot" type="file" accept="image/*" required>
+          </label>
+          <button type="submit">Analyze screenshot</button>
+        </form>
+
+        <div id="screenshot-result" class="result-area" aria-live="polite"></div>
+      </section>
     </main>
 
     <template id="loading-template">

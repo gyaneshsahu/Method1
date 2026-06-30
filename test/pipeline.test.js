@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { extractClaims } from "../src/claimExtractor.js";
 import { selectClaimsForVerification } from "../src/claimRanker.js";
+import { checkYouTubeByVideoId } from "../src/pipeline.js";
 import { prepareTextForClaimExtraction } from "../src/textPreparation.js";
 import { extractYouTubeVideoId } from "../src/youtube.js";
 
@@ -19,6 +20,10 @@ test("rejects invalid YouTube links", () => {
   assert.equal(extractYouTubeVideoId("hello world"), null);
   assert.equal(extractYouTubeVideoId("https://example.com/watch?v=dQw4w9WgXcQ"), null);
   assert.equal(extractYouTubeVideoId("https://youtube.com/watch"), null);
+});
+
+test("rejects invalid video IDs before Method 1 handoff", async () => {
+  await assert.rejects(() => checkYouTubeByVideoId("not a valid id"), /Invalid YouTube video ID/);
 });
 
 test("extracts checkable claims and ignores weak text", () => {
