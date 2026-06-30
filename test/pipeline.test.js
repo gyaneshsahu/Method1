@@ -6,6 +6,13 @@ import { selectClaimsForVerification } from "../src/claimRanker.js";
 import { checkYouTubeByVideoId } from "../src/pipeline.js";
 import { prepareTextForClaimExtraction } from "../src/textPreparation.js";
 import { extractYouTubeVideoId } from "../src/youtube.js";
+import {
+  buildShortsSearchQueries,
+  confidenceLabel,
+  generateSpellingVariants,
+  normalizeForSearch,
+  scoreYouTubeCandidate
+} from "../src/youtubeSearch.js";
 
 test("extracts video IDs from supported YouTube URL formats", () => {
   const expected = "dQw4w9WgXcQ";
@@ -97,4 +104,53 @@ test("selects only high-priority claims within fast and deep limits", () => {
     selectClaimsForVerification(claims, "deep").find((claim) => claim.claim === "Medium priority claim").selectedForVerification,
     false
   );
+});
+
+test("normalizes Shorts search text and generates requested spelling variants", () => {
+  assert.equal(normalizeForSearch("Masterstoke by Modihhji 😂😂"), "masterstoke by modihhji");
+  assert.deepEqual(generateSpellingVariants("Masterstoke by Modihhji").slice(0, 4), [
+    "Masterstoke by Modihhji",
+    "Masterstroke by Modihhji",
+    "Masterstoke by Modiji",
+    "Masterstoke by Modi ji"
+  ]);
+});
+
+test("builds multiple clean YouTube Shorts search queries", () => {
+  const queries = buildShortsSearchQueries({
+    screenType: "youtube_shorts",
+    creatorHandle: "@UnfazedIndia",
+    bottomCaption: "Masterstoke by Modihhji",
+    topicText: "Ethanol Warning boards!",
+    audioOrSeriesText: "The Pre-Installed Beliefs Controlling Your..."
+  });
+
+  assert.equal(queries[0], '"Masterstroke by Modihhji" "UnfazedIndia"');
+  assert.equal(queries[1], '"Ethanol Warning boards" "UnfazedIndia"');
+  assert.equal(queries[2], '"Masterstroke by Modihhji" "youtube shorts"');
+  assert.equal(queries[3], '"Ethanol Warning boards" "youtube shorts"');
+  assert.ok(queries.includes('site:youtube.com/shorts "Ethanol Warning boards" "UnfazedIndia"'));
+});
+
+test("scores Shorts channel and partial title matches as high confidence when duration is short", () => {
+  const score = scoreYouTubeCandidate(
+    {
+      screenType: "youtube_shorts",
+      creatorHandle: "@UnfazedIndia",
+      creatorName: "",
+      bottomCaption: "Masterstroke by Modiji",
+      topicText: "Ethanol Warning boards",
+      visibleText: ["Share", "Comments"]
+    },
+    {
+      title: "Ethanol warning boards explained #shorts",
+      channelTitle: "Unfazed India",
+      description: ""
+    },
+    {
+      duration: "PT42S"
+    }
+  );
+
+  assert.equal(confidenceLabel(score.confidence), "high");
 });

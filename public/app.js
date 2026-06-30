@@ -122,6 +122,15 @@ function getMethod2Method1Target() {
   return target;
 }
 
+function renderInlineList(values, emptyText = "None") {
+  const items = (values || []).filter(Boolean);
+  if (!items.length) {
+    return `<span class="value">${escapeHtml(emptyText)}</span>`;
+  }
+
+  return `<ul class="source-list">${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>`;
+}
+
 function renderClaims(data) {
   if (!data.claims.length) {
     return `<div class="notice">${escapeHtml(data.claimExtractionMessage)}</div>`;
@@ -316,6 +325,14 @@ function renderMatchCards(matches) {
                       <span class="label">Video ID</span>
                       <span class="value">${escapeHtml(match.videoId)}</span>
                     </div>
+                    <div class="meta-item">
+                      <span class="label">Matched queries</span>
+                      <span class="value">${escapeHtml((match.matchedQueries || []).join(" | ") || "Unknown")}</span>
+                    </div>
+                    <div class="meta-item">
+                      <span class="label">Shorts duration boost</span>
+                      <span class="value">${Math.round((match.scoreBreakdown?.shortsDurationScore || 0) * 100)}%</span>
+                    </div>
                   </div>
                   <p>${escapeHtml(match.reason)}</p>
                   ${
@@ -333,27 +350,93 @@ function renderMatchCards(matches) {
   `;
 }
 
+function renderScreenshotDebug(data) {
+  const extraction = data.extraction || {};
+  const rawResults = data.rawResults || [];
+  const rawResultLines = rawResults.map(
+    (item) =>
+      `${Math.round(item.confidence * 100)}% ${item.confidenceLabel}: ${item.title} - ${item.channelTitle}`
+  );
+
+  return `
+    <section class="availability">
+      <h2>Method 2 Debug</h2>
+      <div class="availability-grid">
+        <div class="availability-item">
+          <span class="label">Detected screen type</span>
+          <span class="value">${escapeHtml(extraction.screenType || "unknown")}</span>
+        </div>
+        <div class="availability-item">
+          <span class="label">Creator handle</span>
+          <span class="value">${escapeHtml(extraction.creatorHandle || extraction.channelHandle || "Not detected")}</span>
+        </div>
+        <div class="availability-item">
+          <span class="label">Bottom caption</span>
+          <span class="value">${escapeHtml(extraction.bottomCaption || "Not detected")}</span>
+        </div>
+        <div class="availability-item">
+          <span class="label">Topic / overlay text</span>
+          <span class="value">${escapeHtml(extraction.topicText || "Not detected")}</span>
+        </div>
+        <div class="availability-item">
+          <span class="label">Audio / series text</span>
+          <span class="value">${escapeHtml(extraction.audioOrSeriesText || "Not detected")}</span>
+        </div>
+        <div class="availability-item">
+          <span class="label">Extraction confidence</span>
+          <span class="value">${Math.round((extraction.confidence || 0) * 100)}%</span>
+        </div>
+      </div>
+      <div>
+        <span class="label">Ignored UI text</span>
+        ${renderInlineList(extraction.ignoredUiText)}
+      </div>
+      <div>
+        <span class="label">Search queries attempted</span>
+        ${renderInlineList(data.attemptedQueries || data.searchQueries || [])}
+      </div>
+      <div>
+        <span class="label">Top raw results with scores</span>
+        ${renderInlineList(rawResultLines)}
+      </div>
+    </section>
+  `;
+}
+
 function renderScreenshotResult(data) {
-  const visibleText = (data.extraction.visibleText || []).slice(0, 8);
+  const extraction = data.extraction || {};
+  const visibleText = (extraction.visibleText || []).slice(0, 8);
+  const displayTitle =
+    extraction.screenType === "youtube_shorts"
+      ? extraction.bottomCaption || extraction.topicText || extraction.youtubeTitle
+      : extraction.youtubeTitle;
+  const displayChannel =
+    extraction.screenType === "youtube_shorts"
+      ? extraction.creatorName || extraction.creatorHandle || extraction.channelName || extraction.channelHandle
+      : extraction.channelName || extraction.channelHandle;
   screenshotResult.innerHTML = `
     <section class="availability">
       <h2>Screenshot Extraction</h2>
       <div class="availability-grid">
         <div class="availability-item">
-          <span class="label">Visible title</span>
-          <span class="value">${escapeHtml(data.extraction.youtubeTitle || "Not detected")}</span>
+          <span class="label">Detected screen type</span>
+          <span class="value">${escapeHtml(extraction.screenType || "unknown")}</span>
         </div>
         <div class="availability-item">
-          <span class="label">Channel / handle</span>
-          <span class="value">${escapeHtml(data.extraction.channelName || data.extraction.channelHandle || "Not detected")}</span>
+          <span class="label">Visible title / caption</span>
+          <span class="value">${escapeHtml(displayTitle || "Not detected")}</span>
+        </div>
+        <div class="availability-item">
+          <span class="label">Channel / creator</span>
+          <span class="value">${escapeHtml(displayChannel || "Not detected")}</span>
         </div>
         <div class="availability-item">
           <span class="label">Vision confidence</span>
-          <span class="value">${Math.round((data.extraction.confidence || 0) * 100)}%</span>
+          <span class="value">${Math.round((extraction.confidence || 0) * 100)}%</span>
         </div>
         <div class="availability-item">
-          <span class="label">Search query</span>
-          <span class="value">${escapeHtml(data.searchQuery || "None")}</span>
+          <span class="label">Search queries attempted</span>
+          <span class="value">${escapeHtml((data.attemptedQueries || [data.searchQuery].filter(Boolean)).join(" | ") || "None")}</span>
         </div>
       </div>
       ${
@@ -362,6 +445,8 @@ function renderScreenshotResult(data) {
           : ""
       }
     </section>
+
+    ${renderScreenshotDebug(data)}
 
     ${renderMatchCards(data.matches || [])}
 

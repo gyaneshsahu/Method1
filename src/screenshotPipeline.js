@@ -3,7 +3,7 @@ import { checkYouTubeByVideoId } from "./pipeline.js";
 import { extractYouTubeScreenshotText } from "./screenshotVision.js";
 import { findYouTubeMatchesFromScreenshot } from "./youtubeSearch.js";
 
-const HIGH_CONFIDENCE_THRESHOLD = 0.78;
+const HIGH_CONFIDENCE_THRESHOLD = 0.75;
 
 export async function checkScreenshot(image, options = {}) {
   const mode = options.mode === "deep" ? "deep" : "fast";
@@ -45,6 +45,9 @@ export async function checkScreenshot(image, options = {}) {
     mode,
     extraction,
     searchQuery: search.query,
+    searchQueries: search.searchQueries || [search.query].filter(Boolean),
+    attemptedQueries: search.attemptedQueries || [search.query].filter(Boolean),
+    rawResults: search.rawResults || [],
     matches: search.matches,
     autoChecked: shouldAutoCheck,
     selectedVideoId: shouldAutoCheck ? topMatch.videoId : "",
@@ -52,8 +55,12 @@ export async function checkScreenshot(image, options = {}) {
     message: search.matches.length
       ? shouldAutoCheck
         ? "High-confidence YouTube match found. Method 1 was run automatically."
-        : "Possible matches found. Choose one to run Method 1."
-      : "Could not identify the YouTube video from this screenshot.",
+        : extraction.screenType === "youtube_shorts" && topMatch.confidenceLabel === "low"
+          ? "Low-confidence Shorts matches found. Choose one only if it looks right."
+          : "Possible matches found. Choose one to run Method 1."
+      : extraction.screenType === "youtube_shorts"
+        ? "Could not confidently identify this Short."
+        : "Could not identify the YouTube video from this screenshot.",
     logs: logger.events
   };
 }
